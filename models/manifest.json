@@ -1,0 +1,11 @@
+{
+ "models": [
+  {
+   "name": "RSBdSL38 CNN (FP32)",
+   "file": "signaura-rsbdsl38-fp32.tflite"
+  }
+ ],
+ "labels": "signaura-rsbdsl38-labels-v1.json",
+ "reliability": "reliability.json",
+ "report": "cv-report.json"
+}

@@ -1,0 +1,8 @@
+{
+ "calibrated": false,
+ "temperature": 1.0,
+ "conf_threshold": 0.8,
+ "margin_threshold": 0.25,
+ "per_class_threshold": {},
+ "note": "Default safety thresholds. Run training/cnn_cv_pipeline.py to calibrate on out-of-fold predictions."
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120308">
+<title>SignAura — Bengali Sign-to-Text (English + বাংলা)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Bengali:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/verified.css">
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-tflite@0.0.1-alpha.10/dist/tf-tflite.min.js"></script>
+</head>
+<body>
+<div class="bgfx"><i></i><i></i><i></i></div><div class="prog" id="prog"></div>
+<header class="top"><div class="logo">SA</div><b>SignAura</b><span class="pill" id="modelState">loading model…</span></header>
+<nav class="rail"><div class="dots" id="dots"></div><button id="lang" aria-label="Language">বাং</button><button id="next" aria-label="Next">↓</button></nav>
+
+<main id="feed">
+<section class="reveal" id="s-hero">
+  <div class="kick" data-en="VERIFIED SIGN-TO-TEXT / 01" data-bn="যাচাইকৃত সাইন-টু-টেক্সট / ০১"></div>
+  <h1 data-en="Answers you<br><em>can trust.</em>" data-bn="ভরসা করার মতো<br><em>উত্তর।</em>"></h1>
+  <canvas id="hand" aria-label="3D hand model"></canvas>
+  <p class="lede" data-en="Upload photos or use the camera. SignAura answers only when four safety checks pass, otherwise it says “not sure”." data-bn="ছবি আপলোড করো বা ক্যামেরা চালাও। চারটি সেফটি চেক পাস করলেই উত্তর দেবে, নাহলে “নিশ্চিত নই” বলবে।"></p>
+  <button class="cta" id="go-studio"><span data-en="Open studio" data-bn="স্টুডিও খোলো"></span> →</button>
+</section>
+
+<section class="reveal" id="s-studio">
+  <div class="kick" data-en="STUDIO / 02" data-bn="স্টুডিও / ০২"></div>
+  <h2 data-en="Show a sign,<br><em>get a verdict.</em>" data-bn="ইশারা দেখাও,<br><em>রায় পাও।</em>"></h2>
+  <div class="glass stage">
+    <div class="view" id="view" tabindex="0">
+      <div id="ph" class="drop"><div class="ic">⬆</div><b data-en="Drop photos here" data-bn="ছবি এখানে ছাড়ো"></b><span data-en="or use the buttons below" data-bn="অথবা নিচের বাটন ব্যবহার করো"></span></div>
+      <canvas id="ov"></canvas><div class="scan"></div><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+    </div>
+    <div class="seg" id="mode"><button data-m="letters" class="on" data-en="Letters · photo / camera" data-bn="অক্ষর · ছবি / ক্যামেরা"></button><button data-m="words" data-en="Words · video / camera" data-bn="শব্দ · ভিডিও / ক্যামেরা"></button></div>
+    <div class="btns">
+      <button class="btn pri" id="cam">📷 <span data-en="Live camera" data-bn="লাইভ ক্যামেরা"></span></button>
+      <label class="btn"><input type="file" accept="image/*" id="img" multiple hidden>🖼️ <span data-en="Photos (many)" data-bn="ছবি (একাধিক)"></span></label>
+      <label class="btn"><input type="file" accept="video/*" id="vid" hidden>🎞️ <span data-en="Video" data-bn="ভিডিও"></span></label>
+      <button class="btn" id="stop">⏹ <span data-en="Stop" data-bn="বন্ধ"></span></button>
+    </div>
+    <div class="msg" id="msg"></div>
+    <canvas id="mirror" aria-label="Live 3D hand mirror"></canvas>
+  </div>
+
+  <div class="glass verdict" id="verdict" data-v="idle">
+    <div class="vhead"><span class="badge" id="badge">—</span><span class="vmeta" id="vmeta"></span><div class="seg mini" id="outLang"><button data-l="en">English</button><button data-l="bn" class="on">বাংলা</button></div></div>
+    <div class="vmain"><div class="big" id="code">—</div>
+      <div class="vr"><b id="status" data-en="Waiting for a sign" data-bn="ইশারার অপেক্ষায়"></b><div class="bar"><i id="cf"></i></div><div class="top3" id="top3"></div></div></div>
+    <div class="checks" id="checks"></div>
+  </div>
+  <div class="btns small"><button class="btn" id="add">➕ <span data-en="Add" data-bn="যোগ"></span></button><button class="btn" id="spk">🔊 <span data-en="Speak" data-bn="পড়ো"></span></button><button class="btn" id="cpy">📋 <span data-en="Copy" data-bn="কপি"></span></button><button class="btn" id="sav">⭐ <span data-en="Save" data-bn="সেভ"></span></button></div>
+  <div class="sent" id="sent"></div>
+</section>
+
+<section class="reveal" id="s-batch">
+  <div class="kick" data-en="TEST YOUR PHOTOS / 03" data-bn="নিজের ছবি টেস্ট / ০৩"></div>
+  <h2 data-en="Check many<br><em>photos at once.</em>" data-bn="একসাথে অনেক<br><em>ছবি যাচাই।</em>"></h2>
+  <p class="lede" data-en="Tip: name files like 12_photo.jpg (class number first) and SignAura will score itself on your own photos." data-bn="টিপ: ফাইলের নাম 12_photo.jpg ধরনের দাও (আগে ক্লাস নম্বর), তাহলে নিজের ছবিতে নিজে স্কোর করবে।"></p>
+  <div class="glass sumbox"><div id="sum" data-en="No photos checked yet." data-bn="এখনো কোনো ছবি যাচাই হয়নি।"></div><button class="btn" id="csv">⬇ CSV</button></div>
+  <div class="grid" id="gal"></div>
+</section>
+
+<section class="reveal" id="s-eda">
+  <div class="kick" data-en="DATA EXPLORATION (EDA) / 04" data-bn="ডেটা বিশ্লেষণ (EDA) / ০৪"></div>
+  <h2 data-en="Know your<br><em>data.</em>" data-bn="ডেটা<br><em>চেনো।</em>"></h2>
+  <div class="stats" id="edastats"></div>
+  <div class="edatabs" id="edatabs"></div>
+  <div class="bars" id="edabars"></div>
+  <p class="note" id="edanote"></p>
+</section>
+
+<section class="reveal" id="s-safe">
+  <div class="kick" data-en="SAFETY LAYER / 05" data-bn="সেফটি লেয়ার / ০৫"></div>
+  <h2 data-en="Four checks<br><em>before it speaks.</em>" data-bn="উত্তর দেওয়ার আগে<br><em>চারটি চেক।</em>"></h2>
+  <div class="steps">
+    <div class="glass step"><div class="n">1</div><div><b data-en="Hand present" data-bn="হাত আছে"></b><span data-en="MediaPipe must find a hand. Random photos are rejected." data-bn="MediaPipe হাত খুঁজে পেতে হবে। অন্য ছবি বাতিল।"></span></div></div>
+    <div class="glass step"><div class="n">2</div><div><b data-en="Views agree" data-bn="ভিউ মিলেছে"></b><span data-en="Full image, hand crop and zoom must vote for the same class." data-bn="পুরো ছবি, হাতের ক্রপ ও জুম একই ক্লাসে ভোট দিতে হবে।"></span></div></div>
+    <div class="glass step"><div class="n">3</div><div><b data-en="Confident" data-bn="আত্মবিশ্বাসী"></b><span data-en="Calibrated probability must beat the threshold (stricter for weak classes)." data-bn="Calibrated probability থ্রেশহোল্ড পার হতে হবে (দুর্বল ক্লাসে কড়া)।"></span></div></div>
+    <div class="glass step"><div class="n">4</div><div><b data-en="Clear margin" data-bn="স্পষ্ট ব্যবধান"></b><span data-en="Top guess must clearly beat the runner-up." data-bn="প্রথম অনুমান দ্বিতীয়টির চেয়ে স্পষ্ট এগিয়ে থাকতে হবে।"></span></div></div>
+  </div>
+  <p class="note" id="relnote"></p>
+</section>
+
+<section class="reveal" id="s-model">
+  <div class="kick" data-en="MODEL REPORT / 06" data-bn="মডেল রিপোর্ট / ০৬"></div>
+  <h2 data-en="Class-wise<br><em>accuracy.</em>" data-bn="ক্লাস অনুযায়ী<br><em>অ্যাকুরেসি।</em>"></h2>
+  <div class="stats"><div class="glass stat"><span>PAPER (official split)</span><b>96.37%</b></div><div class="glass stat"><span>LOCAL TEST (1,103 imgs)</span><b>96.74%</b></div><div class="glass stat" id="cvstat"><span>YOUR CV (grouped)</span><b>—</b></div></div>
+  <div class="bars" id="bars"></div>
+  <p class="note" id="repnote"></p>
+</section>
+
+<section class="reveal" id="s-abc">
+  <div class="kick" data-en="38 CLASSES / 07" data-bn="৩৮ ক্লাস / ০৭"></div>
+  <h2 data-en="What it can<br><em>recognise.</em>" data-bn="যা চিনতে<br><em>পারে।</em>"></h2>
+  <div class="abc" id="abc"></div>
+  <p class="note" data-en="Single static letters/signs only (grouped forms like ই/ঈ share one class). It is not a word or sentence translator. Dataset RSBdSL38, CC BY-NC 4.0." data-bn="শুধু একটি স্থির অক্ষর/ইশারা (ই/ঈ-র মতো গ্রুপ এক ক্লাস)। শব্দ বা বাক্য অনুবাদক নয়। ডেটাসেট RSBdSL38, CC BY-NC 4.0।"></p>
+</section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

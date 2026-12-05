@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+out*/
+eda_out/
+landmarks.npz
+*.zip
+.DS_Store
