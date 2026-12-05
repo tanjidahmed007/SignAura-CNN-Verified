@@ -107,7 +107,8 @@ async function runPhotos(files) {
     } catch (e) { gal.unshift({ name: f.name, th: "", d: { verdict: "rejected", bn: "?", en: "unreadable", classNo: "-", confidence: 0, checks: {} }, exp: null }); say(`${f.name}: ${e.message || "could not be read"}`); }
     renderGal(); }
   photoBusy = false; say(`Done: ${list.length} photo(s) checked locally.`); }
-$("#img").onchange = e => { runPhotos(e.target.files); e.target.value = ""; };
+$("#pick").onclick = () => $("#img").click();
+$("#img").onchange = e => { const files = [...(e.target.files || [])]; e.target.value = ""; runPhotos(files); };
 ["dragover", "dragenter"].forEach(ev => view.addEventListener(ev, e => { e.preventDefault(); view.classList.add("over"); }));
 ["dragleave", "drop"].forEach(ev => view.addEventListener(ev, e => { e.preventDefault(); view.classList.remove("over"); }));
 view.addEventListener("drop", e => runPhotos(e.dataTransfer.files));
