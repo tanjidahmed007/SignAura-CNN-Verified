@@ -23,8 +23,11 @@ const view = $("#view"), ov = $("#ov"), octx = ov.getContext("2d"), msg = $("#ms
 let outLang = localStorage.getItem("sa-out") || "bn", mode = "letters", words = null, wordsTried = false; const mirror = createHand3D($("#mirror"), { scale: .3 });
 let cnn = null, last = null, stream = null, live = false, timer = 0, stable = { k: null, n: 0 };
 const pill = (t, c) => { $("#modelState").textContent = t; $("#modelState").className = "pill " + (c || ""); };
-Promise.all([VerifiedCNN.load(), loadHandLandmarker()]).then(([m]) => { cnn = m; pill("CNN ready" + (m.rel.calibrated ? " · calibrated" : ""), "ok"); initReport(); initAbc(); initEda(); say("Ready. Nothing is uploaded; all runs on your device."); })
-  .catch(e => { pill("model error", "err"); say("Load error: " + e.message + " (serve over http://localhost or HTTPS and keep the models/ and tflite/ folders)"); });
+// The CNN and MediaPipe are independent. A slow/blocked hand-model download must not
+// leave the upload control looking dead; the specific failed step is shown to the user.
+VerifiedCNN.load().then(m => { cnn = m; pill("CNN ready" + (m.rel.calibrated ? " · calibrated" : ""), "ok"); initReport(); initAbc(); initEda(); say("Ready. Nothing is uploaded; all runs on your device."); })
+  .catch(e => { pill("CNN error", "err"); say("CNN load error: " + e.message); });
+loadHandLandmarker().catch(e => { pill("hand model error", "err"); say("Hand model could not load: " + e.message + ". Check HTTPS/internet, then reload."); });
 const need = () => { if (!cnn) { say("Model is still loading…"); return false; } return true; };
 
 /* ---------- drawing & result UI ---------- */
@@ -77,16 +80,33 @@ $("#stop").onclick = () => { clearMedia(); show(null); say("Stopped."); };
 
 /* photos (many, drag & drop) */
 const gal = []; const GAL = $("#gal");
-async function runPhotos(files) { if (!need()) return; clearMedia(); const list = [...files].filter(f => f.type.startsWith("image/")); if (!list.length) return say("Please choose image files.");
-  if (mode !== "letters") $$("#mode button")[0].click(); const lm = await setMode("IMAGE"); let i = 0;
+const isImageFile = f => f && (f.type?.startsWith("image/") || /\.(avif|bmp|gif|jpe?g|png|webp)$/i.test(f.name || ""));
+async function fileToCanvas(f) {
+  if (globalThis.createImageBitmap) {
+    try {
+      const bmp = await createImageBitmap(f, { imageOrientation: "from-image" });
+      const cv = toCanvas(bmp, bmp.width, bmp.height); bmp.close?.(); return cv;
+    } catch {}
+  }
+  const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
+  const cv = toCanvas(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(img.src); return cv;
+}
+let photoBusy = false;
+async function runPhotos(files) {
+  if (photoBusy || !need()) return;
+  const list = [...files].filter(isImageFile);
+  if (!list.length) return say("No supported image found. Choose JPG, PNG, WEBP, GIF, BMP or AVIF.");
+  photoBusy = true; clearMedia(); if (mode !== "letters") $$("#mode button")[0].click(); let lm;
+  try { lm = await setMode("IMAGE"); } catch (e) { photoBusy = false; return say("Hand model error: " + e.message + ". Reload the HTTPS page and try again."); }
+  let i = 0;
   for (const f of list) { say(`Checking ${++i}/${list.length}: ${f.name}`);
-    try { const img = new Image(); img.src = URL.createObjectURL(f); await img.decode(); const cv = toCanvas(img, img.naturalWidth, img.naturalHeight), L = detectImage(lm, cv), d = await analyse(cv, L);
+    try { const cv = await fileToCanvas(f), L = detectImage(lm, cv), d = await analyse(cv, L);
       const th = toCanvas(cv, cv.width, cv.height, 220).toDataURL("image/jpeg", .8), m = /^(\d{1,2})[_\-\s.]/.exec(f.name), exp = m ? m[1] : null;
       gal.unshift({ name: f.name, th, d, exp, ok: exp == null ? null : (d.verdict === "verified" ? d.classNo === exp : false), correctGuess: exp != null && d.classNo === exp });
       fit(cv.width, cv.height); $$("#view img").forEach(e => e.remove()); const im = new Image(); im.src = th; im.className = "shot"; view.prepend(im); $("#ph").style.display = "none"; draw(L); mirror.feed(L); show(d);
-    } catch (e) { gal.unshift({ name: f.name, th: "", d: { verdict: "rejected", bn: "?", en: "unreadable", classNo: "-", confidence: 0, checks: {} }, exp: null }); }
+    } catch (e) { gal.unshift({ name: f.name, th: "", d: { verdict: "rejected", bn: "?", en: "unreadable", classNo: "-", confidence: 0, checks: {} }, exp: null }); say(`${f.name}: ${e.message || "could not be read"}`); }
     renderGal(); }
-  say(`Done: ${list.length} photo(s) checked locally.`); }
+  photoBusy = false; say(`Done: ${list.length} photo(s) checked locally.`); }
 $("#img").onchange = e => { runPhotos(e.target.files); e.target.value = ""; };
 ["dragover", "dragenter"].forEach(ev => view.addEventListener(ev, e => { e.preventDefault(); view.classList.add("over"); }));
 ["dragleave", "drop"].forEach(ev => view.addEventListener(ev, e => { e.preventDefault(); view.classList.remove("over"); }));
